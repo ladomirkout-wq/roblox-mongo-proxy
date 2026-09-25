@@ -17,7 +17,7 @@ def run_web_server():
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port)
 
-# 2. Setup the Discord Bot
+# 2. Setup the Discord Bot (Prefix fixed to clean \$)
 intents = discord.Intents.default()
 intents.message_content = True
 bot = commands.Bot(command_prefix="\$", intents=intents)
@@ -120,3 +120,4 @@ if __name__ == "__main__":
     Thread(target=run_bot).start()
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port)
+
