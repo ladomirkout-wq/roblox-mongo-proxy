@@ -113,9 +113,10 @@ async def setup_nuke(ctx):
     await ctx.send("Private Control Panel Initialized.", view=NukeControlView(), ephemeral=True)
     await ctx.message.delete()
 
+def run_bot():
+    asyncio.run(bot.start("MTU0MjM2OTk4MzMxNTU3NDc5NA.G__AJX.ETfkz9c0d4eJaGRnILwqUcodveTWj4XwMgXC2A"))
+
 if __name__ == "__main__":
-    server_thread = Thread(target=run_web_server)
-    server_thread.daemon = True
-    server_thread.start()
-    
-    bot.run(os.environ.get("MTU0MjM2OTk4MzMxNTU3NDc5NA.G__AJX.ETfkz9c0d4eJaGRnILwqUcodveTWj4XwMgXC2A"))
+    Thread(target=run_bot).start()
+    port = int(os.environ.get("PORT", 8080))
+    app.run(host='0.0.0.0', port=port)
