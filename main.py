@@ -3,12 +3,26 @@ import os
 import discord
 from discord.ext import commands
 from discord.ui import Button, View
+from flask import Flask
+from threading import Thread
 
+# 1. Setup the Web Server natively
+app = Flask('')
+
+@app.route('/')
+def home():
+    return "Bot is online"
+
+def run_web_server():
+    port = int(os.environ.get("PORT", 8080))
+    app.run(host='0.0.0.0', port=port)
+
+# 2. Setup the Discord Bot
 intents = discord.Intents.default()
 intents.message_content = True
-bot = commands.Bot(command_prefix="$", intents=intents)
+bot = commands.Bot(command_prefix="\$", intents=intents)
 
-# Put your numeric Discord User ID here
+# YOUR INSTALLED USER ID CONFIGURATION
 ALLOWED_USER_ID = 1099276591797911572  
 
 nuke_tasks = {}
@@ -29,17 +43,27 @@ class NukeControlView(discord.ui.View):
             await interaction.response.send_message("Warning: Loop already running.", ephemeral=True)
             return
 
-        await interaction.response.send_message("Type the delay in seconds:", ephemeral=True)
-
+        await interaction.response.send_message("Step 1/3: Type your custom message:", ephemeral=True)
+        
         def check(m):
             return m.author.id == ALLOWED_USER_ID and m.channel.id == channel_id
 
         try:
-            msg = await bot.wait_for("message", check=check, timeout=30.0)
-            delay = float(msg.content)
-            await msg.delete()
+            msg_text = await bot.wait_for("message", check=check, timeout=30.0)
+            custom_message = msg_text.content
+            await msg_text.delete()
 
-            task = asyncio.create_task(self.nuke_loop(interaction.channel, delay))
+            await interaction.followup.send("Step 2/3: Paste your image/GIF link (or type `none` to skip):", ephemeral=True)
+            msg_img = await bot.wait_for("message", check=check, timeout=30.0)
+            img_url = msg_img.content if msg_img.content.lower() != "none" else None
+            await msg_img.delete()
+
+            await interaction.followup.send("Step 3/3: Type the delay in seconds:", ephemeral=True)
+            msg_delay = await bot.wait_for("message", check=check, timeout=30.0)
+            delay = float(msg_delay.content)
+            await msg_delay.delete()
+
+            task = asyncio.create_task(self.nuke_loop(interaction.channel, delay, custom_message, img_url))
             nuke_tasks[channel_id] = task
 
             stop_view = View(timeout=None)
@@ -58,17 +82,20 @@ class NukeControlView(discord.ui.View):
             stop_btn.callback = stop_callback
             stop_view.add_item(stop_btn)
 
-            await interaction.followup.send(f"Nuke activated. Sending hi every {delay} seconds.", view=stop_view, ephemeral=True)
+            await interaction.followup.send(f"Nuke activated. Looping message every {delay} seconds.", view=stop_view, ephemeral=True)
 
         except ValueError:
-            await interaction.followup.send("Error: Invalid number.", ephemeral=True)
+            await interaction.followup.send("Error: Invalid input. Trigger button again.", ephemeral=True)
         except asyncio.TimeoutError:
-            await interaction.followup.send("Error: Timed out.", ephemeral=True)
+            await interaction.followup.send("Error: Timed out waiting for input.", ephemeral=True)
 
-    async def nuke_loop(self, channel, delay):
+    async def nuke_loop(self, channel, delay, text, img_url):
         try:
             while True:
-                await channel.send("hi")
+                if img_url:
+                    await channel.send(f"{text}\n{img_url}")
+                else:
+                    await channel.send(text)
                 await asyncio.sleep(delay)
         except asyncio.CancelledError:
             pass
@@ -86,4 +113,9 @@ async def setup_nuke(ctx):
     await ctx.send("Private Control Panel Initialized.", view=NukeControlView(), ephemeral=True)
     await ctx.message.delete()
 
-bot.run(os.environ.get("MTU0MjM2OTk4MzMxNTU3NDc5NA.G__AJX.ETfkz9c0d4eJaGRnILwqUcodveTWj4XwMgXC2A"))
+if __name__ == "__main__":
+    server_thread = Thread(target=run_web_server)
+    server_thread.daemon = True
+    server_thread.start()
+    
+    bot.run(os.environ.get("MTU0MjM2OTk4MzMxNTU3NDc5NA.G__AJX.ETfkz9c0d4eJaGRnILwqUcodveTWj4XwMgXC2A"))
